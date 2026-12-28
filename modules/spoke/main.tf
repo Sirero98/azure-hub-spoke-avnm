@@ -7,6 +7,7 @@ resource "azurerm_virtual_network" "this" {
 }
 
 resource "azurerm_subnet" "this" {
+  #checkov:skip=CKV2_AZURE_31:East-west, hybrid and internet traffic is centrally filtered by Azure Firewall via AVNM UDRs (no public VM IPs)
   name                            = "snet-workload"
   resource_group_name             = var.resource_group_name
   virtual_network_name            = azurerm_virtual_network.this.name

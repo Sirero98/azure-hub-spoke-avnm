@@ -8,6 +8,7 @@ resource "azurerm_virtual_network" "vnet_hub" {
 }
 
 resource "azurerm_subnet" "hub" {
+  #checkov:skip=CKV2_AZURE_31:Hub contains dedicated Azure service subnets (AzureFirewallSubnet, AzureFirewallManagementSubnet, GatewaySubnet) where NSGs are unsupported or discouraged by Azure
   for_each = var.hub_subnets
 
   name                 = each.key
