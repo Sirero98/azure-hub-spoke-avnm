@@ -9,6 +9,6 @@ module "spoke" {
   workload_subnet_prefix = each.value.workload_subnet
 
   tags = merge(local.tags, {
-    rol = "spoke-${each.value.env}"
+    role = "spoke-${each.value.env}"
   })
 }

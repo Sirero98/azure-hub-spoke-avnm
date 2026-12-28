@@ -14,6 +14,7 @@ resource "azurerm_network_manager_deployment" "this" {
   configuration_ids  = each.value
 
   triggers = {
+    spokes = jsonencode(var.spokes)
     routes = jsonencode(local.fw_routes)
   }
 
