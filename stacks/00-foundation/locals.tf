@@ -3,9 +3,9 @@ locals {
   tags = merge(
     var.tags,
     {
-      proyecto = "azure-${var.project}-avnm"
-      entorno  = var.environment
-      gestion  = "terraform"
+      project     = "azure-${var.project}-avnm"
+      environment = var.environment
+      managed_by  = "terraform"
     }
   )
   law_name = "law-${var.project}-${var.environment}"

@@ -19,6 +19,7 @@ resource "azurerm_public_ip" "pip_fw_mgmt" {
 }
 
 resource "azurerm_firewall_policy" "fw_policy" {
+  #checkov:skip=CKV_AZURE_220:IDPS requires Azure Firewall Premium SKU; Basic SKU is used for lab cost control
   name                = local.fw_policy_name
   location            = data.azurerm_resource_group.rg.location
   resource_group_name = data.azurerm_resource_group.rg.name
@@ -27,6 +28,7 @@ resource "azurerm_firewall_policy" "fw_policy" {
 }
 
 resource "azurerm_firewall" "fw" {
+  #checkov:skip=CKV_AZURE_216:Threat Intelligence Deny mode is unsupported on Azure Firewall Basic SKU
   name                = local.fw_name
   location            = data.azurerm_resource_group.rg.location
   resource_group_name = data.azurerm_resource_group.rg.name

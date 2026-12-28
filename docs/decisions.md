@@ -12,7 +12,7 @@ Short records of the main decisions: context, what was decided and its trade-off
 
 ## 2. Cross-stack references by naming convention, not remote state
 
-**Context.** `terraform_remote_state` would give one stack read access to another stack's whole state, including secrets: the foundation state contains the VPN pre-shared key.
+**Context.** `terraform_remote_state` would give one stack read access to another stack's whole state, coupling stacks to internal output names and state layout.
 
 **Decision.** Stacks find each other's resources with **data sources and predictable names** (`vnet-hub`, `fwpol-hub`, `pip-vpngw-hub`). The Key Vault has a random suffix, so it is found by type with `azurerm_resources`.
 
@@ -38,11 +38,11 @@ The **GatewaySubnet** gets a classic route table (in `10-hub`) that sends spoke 
 
 ## 5. VPN pre-shared key
 
-**Context.** Both VPN connections need the same key, and it must not be written in the code.
+**Context.** Both VPN connections need the same key, and it must neither be committed to the repository nor persist in the long-lived foundation state.
 
-**Decision.** `random_password` generates it, it is stored in Key Vault (RBAC mode) and `50-onprem-sim` reads it with a data source.
+**Decision.** `00-foundation` generates the key in memory with `ephemeral "random_password"` (`hashicorp/random ~> 3.7`) and writes it into Key Vault (RBAC mode) using the write-only `value_wo` argument (`value_wo_version = 1`), with an explicit `content_type` and 1-year `time_offset` `expiration_date`. `50-onprem-sim` then reads it from Key Vault when creating the IPsec connections.
 
-**Consequences.** The key is never in the repository. **Known limitation:** it is stored in plain text in the `00-foundation` and `50-onprem-sim` states. This is mitigated by the backend (Entra ID only, shared keys disabled, no anonymous blob access). Future improvements: ephemeral resources and write-only arguments, and a private endpoint for the state storage.
+**Consequences.** The key is never in the repository and **never stored in `00-foundation.tfstate`** (the permanent state preserved by `destroy-all.sh`). **Current provider boundary:** in `hashicorp/azurerm ~> 5.8`, `azurerm_virtual_network_gateway_connection` only exposes `shared_key` (not `shared_key_wo`), so `50-onprem-sim.tfstate` still holds the value while the lab is deployed. This is mitigated by Entra ID-only state storage (shared keys and anonymous access disabled) and by tearing down `50-onprem-sim` after testing.
 
 ## 6. Automated connectivity tests
 
@@ -54,8 +54,9 @@ The **GatewaySubnet** gets a classic route table (in `10-hub`) that sends spoke 
 
 ## Lab trade-offs
 
-- **Basic SKUs** (Firewall, Bastion) to keep costs low. Production would use Firewall Standard/Premium (IDPS, TLS inspection).
+- **Basic SKUs** (Firewall, Bastion) to keep costs low. Production would use Firewall Standard/Premium (IDPS, Threat Intelligence deny mode, TLS inspection); Checkov skips for Basic-SKU limitations are documented inline.
 - **Single region**, no BGP, one active gateway instance.
+- **Public control/data plane on Key Vault** gated strictly by Entra ID RBAC (`purge_protection_enabled = false` so temporary lab vaults can be purged). Production would use Private Endpoints and purge protection.
 - **On-premises is simulated** with an Azure VNet, so both VPN connections live in `50-onprem-sim`. In a real environment only the hub-side connection would be in Azure. The simulated office uses Azure default outbound access as its own internet breakout.
 
 ## Lessons learned

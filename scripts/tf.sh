@@ -3,6 +3,7 @@
 # Usage:   ./scripts/tf.sh <stack> <command> [args...]
 # Example: ./scripts/tf.sh 10-hub plan
 #          ./scripts/tf.sh 40-avnm apply -auto-approve
+#          ./scripts/tf.sh 10-hub init -backend=false
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
@@ -19,28 +20,52 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STACK_DIR="${ROOT_DIR}/stacks/${STACK}"
 
 if [[ ! -d "${STACK_DIR}" ]]; then
+  shopt -s nullglob
+  STACK_PATHS=("${ROOT_DIR}"/stacks/*/)
+  STACK_NAMES=("${STACK_PATHS[@]%/}")
+  STACK_NAMES=("${STACK_NAMES[@]##*/}")
   echo "Error: stack '${STACK}' does not exist." >&2
-  echo "Available stacks: $(ls "${ROOT_DIR}/stacks" | tr '\n' ' ')" >&2
+  echo "Available stacks: ${STACK_NAMES[*]}" >&2
   exit 1
 fi
 
 cd "${STACK_DIR}"
 
 CONFIG_DIR="${ROOT_DIR}/config"
+BACKEND_HCL="${CONFIG_DIR}/backend.hcl"
 COMMON_VARS="${CONFIG_DIR}/common.tfvars"
-BACKEND_KEY="hubspoke/${STACK}.tfstate"
+BACKEND_KEY="${TF_STATE_KEY_PREFIX:-hubspoke}/${STACK}.tfstate"
 
 case "${COMMAND}" in
   init)
-    echo ">> terraform init (key=${BACKEND_KEY})"
-    terraform init \
-      -backend-config="${CONFIG_DIR}/backend.hcl" \
-      -backend-config="key=${BACKEND_KEY}" \
-      "$@"
+    if [[ " $* " == *" -backend=false "* ]]; then
+      echo ">> terraform init on ${STACK} (backend disabled)"
+      terraform init "$@"
+    else
+      if [[ ! -f "${BACKEND_HCL}" ]]; then
+        echo "Error: missing ${BACKEND_HCL}. Copy config/backend.hcl.example first." >&2
+        exit 1
+      fi
+      echo ">> terraform init on ${STACK} (key=${BACKEND_KEY})"
+      terraform init \
+        -backend-config="${BACKEND_HCL}" \
+        -backend-config="key=${BACKEND_KEY}" \
+        "$@"
+    fi
     ;;
-  plan|apply|destroy|console|import)
-    echo ">> terraform ${COMMAND} on ${STACK}"
-    terraform "${COMMAND}" -var-file="${COMMON_VARS}" "$@"
+  plan|apply|destroy|console|import|refresh)
+    if [[ ! -f "${COMMON_VARS}" ]]; then
+      echo "Error: missing ${COMMON_VARS}. Copy config/common.tfvars.example first." >&2
+      exit 1
+    fi
+    VAR_ARGS=(-var-file="${COMMON_VARS}")
+    if [[ ! -f "${STACK_DIR}/terraform.tfvars" && -f "${STACK_DIR}/terraform.tfvars.example" ]]; then
+      echo ">> terraform ${COMMAND} on ${STACK} (using defaults from terraform.tfvars.example)"
+      VAR_ARGS+=(-var-file="${STACK_DIR}/terraform.tfvars.example")
+    else
+      echo ">> terraform ${COMMAND} on ${STACK}"
+    fi
+    terraform "${COMMAND}" "${VAR_ARGS[@]}" "$@"
     ;;
   *)
     terraform "${COMMAND}" "$@"

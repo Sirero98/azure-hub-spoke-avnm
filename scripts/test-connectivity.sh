@@ -5,7 +5,7 @@
 # Usage: ./scripts/test-connectivity.sh
 set -euo pipefail
 
-RG="rg-hubspoke-lab"
+RG="${RESOURCE_GROUP:-rg-hubspoke-lab}"
 CURL="curl -sf -o /dev/null --max-time 5"
 PASS=0
 FAIL=0

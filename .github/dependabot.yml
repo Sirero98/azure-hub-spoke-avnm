@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "terraform"
+    directories:
+      - "/stacks/00-foundation"
+      - "/stacks/10-hub"
+      - "/stacks/20-firewall-rules"
+      - "/stacks/30-spokes"
+      - "/stacks/40-avnm"
+      - "/stacks/50-onprem-sim"
+      - "/stacks/60-test-vms"
+      - "/modules/spoke"
+      - "/modules/vpn-gateway"
+      - "/modules/linux-vm"
+    schedule:
+      interval: "weekly"
+    groups:
+      terraform-providers:
+        patterns:
+          - "*"

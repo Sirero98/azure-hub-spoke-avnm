@@ -13,6 +13,7 @@ resource "azurerm_network_interface" "this" {
 }
 
 resource "azurerm_linux_virtual_machine" "this" {
+  #checkov:skip=CKV_AZURE_50:VM extension operations are required for zero-SSH connectivity validation via az vm run-command invoke
   name                = var.name
   resource_group_name = var.resource_group_name
   location            = var.location

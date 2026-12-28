@@ -4,12 +4,13 @@ variable "subscription_id" {
 }
 
 variable "location" {
-  description = "Location for the resources"
+  description = "Azure region slug for the resources (e.g. westeurope, swedencentral, eastus)"
   type        = string
+  default     = "westeurope"
 
   validation {
-    condition     = contains(["westeurope", "northeurope"], var.location)
-    error_message = "Location must be either 'westeurope' or 'northeurope'."
+    condition     = can(regex("^[a-z0-9]+$", var.location))
+    error_message = "Location must be a valid lowercase Azure region slug (e.g. 'westeurope', 'swedencentral')."
   }
 }
 

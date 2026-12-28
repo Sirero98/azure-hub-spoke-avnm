@@ -5,58 +5,70 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
-  fmt:
-    name: Format
+  shellcheck:
+    name: Shell scripts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7
+      - name: Bash syntax & ShellCheck
+        run: |
+          bash -n scripts/*.sh
+          shellcheck scripts/*.sh
+
+  validate:
+    name: Format & Validate
+    runs-on: ubuntu-latest
+    env:
+      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.13.3
       - name: terraform fmt
         run: terraform fmt -recursive -check -diff
-
-  validate:
-    name: Validate ${{ matrix.dir }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        dir:
-          - stacks/00-foundation
-          - stacks/10-hub
-          - stacks/20-firewall-rules
-          - stacks/30-spokes
-          - stacks/40-avnm
-          - stacks/50-onprem-sim
-          - stacks/60-test-vms
-          - modules/spoke
-          - modules/vpn-gateway
-          - modules/linux-vm
-    steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.13.3
-      - name: terraform init
-        working-directory: ${{ matrix.dir }}
-        run: terraform init -backend=false -input=false
-      - name: terraform validate
-        working-directory: ${{ matrix.dir }}
-        run: terraform validate
+      - name: Validate stacks and modules
+        run: |
+          mkdir -p "${TF_PLUGIN_CACHE_DIR}"
+          for stack_dir in stacks/*; do
+            stack="$(basename "${stack_dir}")"
+            ./scripts/tf.sh "${stack}" init -backend=false -input=false
+            ./scripts/tf.sh "${stack}" validate
+          done
+          for mod_dir in modules/*; do
+            echo ">> terraform validate on ${mod_dir}"
+            terraform -chdir="${mod_dir}" init -backend=false -input=false
+            terraform -chdir="${mod_dir}" validate
+          done
 
   checkov:
     name: Security scan (Checkov)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: bridgecrewio/checkov-action@v12
+      - uses: actions/checkout@v7
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
         with:
           directory: .
           framework: terraform
           quiet: true
-          soft_fail: true
+          soft_fail: false
+          output_format: cli,sarif
+          output_file_path: console,results.sarif
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always() && hashFiles('results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: results.sarif
+          category: checkov
