@@ -66,6 +66,11 @@ jobs:
           soft_fail: false
           output_format: cli,sarif
           output_file_path: console,results.sarif
+      - name: Filter inline-suppressed checks from SARIF
+        if: success() || failure()
+        run: |
+          jq '(.runs[].results) |= map(select((.suppressions // []) | length == 0))' results.sarif > results.filtered.sarif
+          mv results.filtered.sarif results.sarif
       - name: Upload SARIF to GitHub Code Scanning
         if: success() || failure()
         uses: github/codeql-action/upload-sarif@v4
