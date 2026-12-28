@@ -56,7 +56,6 @@ jobs:
       TF_LOCATION: ${{ vars.TF_LOCATION || 'westeurope' }}
       TF_PROJECT: ${{ vars.TF_PROJECT || 'hubspoke' }}
       TF_ENVIRONMENT: ${{ vars.TF_ENVIRONMENT || 'lab' }}
-      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
       TF_IN_AUTOMATION: "true"
     steps:
       - name: Verify OIDC environment configuration
@@ -106,6 +105,8 @@ jobs:
 
       - name: Prepare backend and shared variables
         if: inputs.action != 'test-connectivity'
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
         run: |
           mkdir -p "${TF_PLUGIN_CACHE_DIR}" ~/.ssh
           if [[ ! -f ~/.ssh/id_ed25519.pub ]]; then
@@ -133,6 +134,7 @@ jobs:
         env:
           ACTION: ${{ inputs.action }}
           TARGET_STACK: ${{ inputs.stack }}
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
         run: |
           if [[ "${TARGET_STACK}" == "all" ]]; then
             if [[ "${ACTION}" == "destroy" ]]; then

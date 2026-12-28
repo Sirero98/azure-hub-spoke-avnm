@@ -26,8 +26,6 @@ jobs:
   validate:
     name: Format & Validate
     runs-on: ubuntu-latest
-    env:
-      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
     steps:
       - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v4
@@ -36,6 +34,8 @@ jobs:
       - name: terraform fmt
         run: terraform fmt -recursive -check -diff
       - name: Validate stacks and modules
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
         run: |
           mkdir -p "${TF_PLUGIN_CACHE_DIR}"
           for stack_dir in stacks/*; do
@@ -67,7 +67,7 @@ jobs:
           output_format: cli,sarif
           output_file_path: console,results.sarif
       - name: Upload SARIF to GitHub Code Scanning
-        if: always() && hashFiles('results.sarif') != ''
+        if: success() || failure()
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: results.sarif
