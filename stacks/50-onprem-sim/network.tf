@@ -8,6 +8,7 @@ resource "azurerm_virtual_network" "onprem" {
 }
 
 resource "azurerm_subnet" "onprem" {
+  #checkov:skip=CKV2_AZURE_31:Includes GatewaySubnet and simulated on-premises LAN subnet (no public VM IPs; hybrid traffic is inspected by the hub Azure Firewall)
   for_each = var.onprem_subnets
 
   name                            = each.key
